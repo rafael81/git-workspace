@@ -117,7 +117,8 @@ You can use `git workspace add` to quickly add entries to your `workspace.toml`:
    
 ### Multiple configs
 
-Git workspace will read from any `workspace*.toml` file under your `$GIT_WORKSPACE` directory.
+Git workspace will read from any `*workspace*.toml` file under your `$GIT_WORKSPACE` directory.
+For example, `workspace.toml`, `workspace-github.toml`, and `xx-workspace.toml` are all loaded.
 
 ## Updating your workspace
 

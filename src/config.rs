@@ -19,7 +19,7 @@ pub struct Config {
 }
 
 pub fn all_config_files(workspace: &PathBuf) -> anyhow::Result<Vec<PathBuf>> {
-    let matcher = globset::GlobBuilder::new("workspace*.toml")
+    let matcher = globset::GlobBuilder::new("*workspace*.toml")
         .literal_separator(true)
         .build()?
         .compile_matcher();
@@ -35,6 +35,67 @@ pub fn all_config_files(workspace: &PathBuf) -> anyhow::Result<Vec<PathBuf>> {
     entries_that_exist.sort();
 
     Ok(entries_that_exist)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::all_config_files;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_workspace() -> PathBuf {
+        let id = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("git-workspace-test-{}", id));
+        fs::create_dir(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn finds_workspace_configs_with_prefixes_and_suffixes() {
+        let workspace = temp_workspace();
+        fs::write(workspace.join("workspace.toml"), "").unwrap();
+        fs::write(workspace.join("workspace-github.toml"), "").unwrap();
+        fs::write(workspace.join("xx-workspace.toml"), "").unwrap();
+        fs::write(workspace.join("notes.toml"), "").unwrap();
+
+        let configs = all_config_files(&workspace).unwrap();
+        let names: Vec<String> = configs
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+
+        assert_eq!(
+            names,
+            vec![
+                "workspace-github.toml",
+                "workspace.toml",
+                "xx-workspace.toml"
+            ]
+        );
+
+        fs::remove_dir_all(workspace).unwrap();
+    }
+
+    #[test]
+    fn ignores_lockfile() {
+        let workspace = temp_workspace();
+        fs::write(workspace.join("workspace-lock.toml"), "").unwrap();
+        fs::write(workspace.join("workspace.toml"), "").unwrap();
+
+        let configs = all_config_files(&workspace).unwrap();
+        let names: Vec<String> = configs
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+
+        assert_eq!(names, vec!["workspace.toml"]);
+
+        fs::remove_dir_all(workspace).unwrap();
+    }
 }
 
 impl Config {
